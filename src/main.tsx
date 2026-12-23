@@ -11,10 +11,12 @@ type Waste = (typeof TYPES)[number];
 class MainScene extends Phaser.Scene {
   player!: Phaser.GameObjects.Rectangle;
   keys!: Phaser.Types.Input.Keyboard.CursorKeys;
-  playerArt!: Phaser.GameObjects.Image;
+  playerArt!: Phaser.GameObjects.Sprite;
   hud!: Phaser.GameObjects.Text;
   carrying: Waste | null = null;
   score = 0;
+  timeLeft = 60;
+  started = false;
   litterLeft = 8;
 
   preload() {
@@ -22,6 +24,8 @@ class MainScene extends Phaser.Scene {
     this.load.audio("correct", "correct.ogg");
     this.load.audio("wrong", "wrong.ogg");
     this.load.image("player", "player.png");
+    this.load.image("walk1", "walk1.png");
+    this.load.image("walk2", "walk2.png");
 }
   create() {
     this.player = this.add.rectangle(200, 200, 20, 32, 0x2e7d32).setDepth(1);
@@ -42,8 +46,57 @@ class MainScene extends Phaser.Scene {
     for (let i = 0; i < 8; i++) this.spawnLitter(TYPES[i % 4]);
     this.updateHud();
     this.player.setVisible(false);
-this.playerArt = this.add.image(400, 300, "player").setDisplaySize(40, 40).setDepth(1);
-  }
+this.playerArt = this.add.sprite(400, 300, "player").setDisplaySize(40, 40).setDepth(1);
+this.anims.create({
+  key : "walk",
+  frames: [{ key: "walk1"}, { key: "walk2"}],
+  frameRate: 8,
+  repeat: -1,
+})
+  this.timeLeft = 60;
+const timeText = this.add.text(660, 16, "Time: 60", {
+  fontSize: "20px",
+  color: "#1b5e20",
+
+});
+
+this.time.addEvent({
+  delay: 1000,
+  loop: true,
+  callback: () => {
+    if (!this.started || this.litterLeft === 0 || this.timeLeft === 0) return;
+
+    this.timeLeft -= 1;
+    timeText.setText(`Time: ${this.timeLeft}`);
+
+    if (this.timeLeft === 0) {
+      this.physics.pause();
+      this.add
+        .text(400, 300, "Time's up!", { fontSize: "40px", color: "#b71c1c" })
+        .setOrigin(0.5);
+    }
+  },
+});
+this.started = false;
+this.physics.pause();
+
+const startButton = this.add
+  .text(400, 300, "START", {
+    fontSize: "40px",
+    color: "#ffffff",
+    backgroundColor: "#2e7d32",
+    padding: { x: 24, y: 12 },
+  })
+  .setOrigin(0.5)
+  .setDepth(2)
+  .setInteractive({ useHandCursor: true });
+
+startButton.on("pointerdown", () => {
+  this.started = true;
+  this.physics.resume();
+  startButton.destroy();
+});
+}
 
 
   
@@ -97,7 +150,19 @@ this.add.circle(x, y, 22, 0x66bb6a).setDepth(-1);
     const body = this.player.body as Phaser.Physics.Arcade.Body;
     const x = Number(this.keys.right.isDown) - Number(this.keys.left.isDown);
     const y = Number(this.keys.down.isDown) - Number(this.keys.up.isDown);
-    body.setVelocity(x * 200, y * 200);
+    
+    const running = this.keys.shift.isDown;
+    const speed = running ? 320 : 200;
+    body.setVelocity(x * speed, y * speed);
+
+    if (!this.physics.world.isPaused  && (x !== 0 || y !== 0)){
+      this.playerArt.play("walk", true);
+      this.playerArt.anims.timeScale = running ? 1.6 : 1;
+    } else {
+      this.playerArt.stop();
+      this.playerArt.setTexture("player");
+    }
+    if ( x !== 0) this.playerArt.setFlipX(x < 0);
     this.playerArt.setPosition(this.player.x, this.player.y);
   }
 }
